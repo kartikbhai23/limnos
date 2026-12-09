@@ -4,6 +4,15 @@ Thanks for taking a look. Limnos is young: nothing is released yet and the desig
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, don't open an issue: see [SECURITY.md](SECURITY.md).
 
+## Your first contribution
+
+If you haven't contributed to Limnos before:
+
+1. Look for issues labelled [`good first issue`](https://github.com/naaico-tech/limnos/labels/good%20first%20issue). Each one says what to change, which files, and what "done" looks like.
+2. Comment on the issue to say you'd like to take it. A maintainer will confirm, and answer questions there.
+3. Docs-only changes, the cron parser's self-check (`python3 control/cron.py`) and the gateway's Go unit tests don't need the full Docker stack. The gateway tests still need Go and a C compiler. Changes to how the services behave usually do (see [Running the tests](#running-the-tests)).
+4. Open a draft pull request early if you'd like feedback before the change is finished.
+
 ## Ways to help
 
 - **Try it and report what breaks.** Follow the [quick start](README.md#quick-start) and open an issue with the bug form if a step fails or the docs are wrong.
@@ -68,7 +77,7 @@ Use the same variables for every later `make` command in that shell, including `
 
 ## Running the tests
 
-Every suite is a `make` target and runs in containers, so you need nothing on your machine beyond the tools above. Run the ones that cover what you changed; pull requests run the first group automatically.
+Run the checks that cover what you changed. The `make` targets run in containers. The Go tests, `ruff` and `helm lint` run on your machine, with the tools listed above. `python3 control/cron.py` needs only Python 3. Pull requests run every row marked yes.
 
 | Command | What it checks | Needs | Runs on pull requests |
 |---|---|---|---|
@@ -77,6 +86,7 @@ Every suite is a `make` target and runs in containers, so you need nothing on yo
 | `make control-smoke` | Admin panel and API, CI tokens, roles, and per-user access through the gateway | `make up` | yes |
 | `go test -tags duckdb_arrow ./...` (in `gateway/`) | Gateway unit tests, including the grant checks against real DuckDB plans | Go | yes |
 | `ruff check .` | Python lint | ruff | yes |
+| `python3 control/cron.py` | The cron parser's self-check | Python 3 | yes, inside the control image build |
 | `helm lint deploy/helm/limnos` | Chart lint; CI also renders it with production and trial values | helm | yes |
 | `make dbt-gateway-smoke` | The `dbt-limnos` adapter building the sample project from outside the stack | `make up` | no |
 | `make dbt-distributed-test` | One dbt run spread over two Quack servers, including a server killed mid-run | `make up` | no |
@@ -135,10 +145,10 @@ Every commit must be signed off to certify the [Developer Certificate of Origin]
 Signed-off-by: Your Name <you@example.com>
 ```
 
-`git commit -s` adds it, using the `user.name` and `user.email` in your git config, so set those to your real name and an address you're happy to publish. A check on each pull request looks for the line on every commit. If you forgot it, add it to every commit on your branch, then force-push:
+`git commit -s` adds it, using the `user.name` and `user.email` in your git config, so set those to your real name and an address you're happy to publish. Nothing in CI looks for the line. Confirm it yourself; the pull request template has a box for it. If you forgot it, add it to every commit on your branch, then force-push:
 
 ```bash
-git rebase --signoff main
+git rebase --signoff master
 ```
 
-Commits made in GitHub's web editor are signed off automatically.
+Commits made in GitHub's web editor do not get a sign-off on their own. Add the same `Signed-off-by:` line to the commit message there.

@@ -487,7 +487,7 @@ kindnet enforces the policies with two gaps the tests work around: a new pod's f
 
 ## Contributing
 
-Bug reports from trying the development stack are the most useful help right now. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, how to run each test suite and how to send a change. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Bug reports from trying the development stack are the most useful help right now. Issues labelled [`good first issue`](https://github.com/naaico-tech/limnos/labels/good%20first%20issue) are a place to start. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, how to run each test suite and how to send a change. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Trademarks
 
