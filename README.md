@@ -179,7 +179,7 @@ print(cur.fetchall())
 jdbc:arrow-flight-sql://localhost:8443/?useEncryption=true&tlsRootCerts=deploy/compose/ca.pem
 ```
 
-For a non-development deployment, replace `localhost:8443` with your gateway host and port, and point `tlsRootCerts` at your CA certificate (or omit it if using a public authority). For dbt, see [dbt from outside Drakehouse (prototype)](#dbt-from-outside-drakehouse-prototype) below.
+For a non-development deployment, replace `localhost:8443` with your gateway host and port, and point `tlsRootCerts` at your CA certificate (or omit it if using a public authority). For dbt, see [dbt from outside Limnos (prototype)](#dbt-from-outside-limnos-prototype) below.
 
 How the gateway enforces it:
 
