@@ -8,21 +8,21 @@
 #   KIND_TAG=kind deploy/k8s-tests/pgbouncer.sh   # or: make kind-pgbouncer-test
 #
 # Needs the cluster and images from `make kind-images`, and KUBECONFIG pointing at it. Installs
-# release drakehouse in a fresh namespace drakehouse-pgbouncer and deletes it at the end (KEEP=1 keeps it).
+# release limnos in a fresh namespace limnos-pgbouncer and deletes it at the end (KEEP=1 keeps it).
 set -eu
 cd "$(dirname "$0")/../.."
 tag=${KIND_TAG:-kind}
-ns=drakehouse-pgbouncer
+ns=limnos-pgbouncer
 work=$(mktemp -d)
 trap '[ "${KEEP:-}" = 1 ] || kubectl delete namespace "$ns" --ignore-not-found --wait=false > /dev/null; rm -rf "$work"' EXIT
 
 k() { kubectl -n "$ns" "$@"; }
 stage() { echo "== $(date -u +%H:%M:%S) $*"; }
-sql() { k exec drakehouse-postgresql-0 -- psql -U ducklake -d ducklake -tAc "$1"; }
+sql() { k exec limnos-postgresql-0 -- psql -U ducklake -d ducklake -tAc "$1"; }
 # PostgreSQL's client connections, without psql's own and the load driver's.
 CONNS="FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid() AND application_name <> 'load-driver'"
 install() {
-  helm upgrade --install drakehouse deploy/helm/drakehouse -n "$ns" -f deploy/helm/drakehouse/values-trial.yaml -f deploy/k8s-tests/local-images.yaml \
+  helm upgrade --install limnos deploy/helm/limnos -n "$ns" -f deploy/helm/limnos/values-trial.yaml -f deploy/k8s-tests/local-images.yaml \
     --wait=watcher --wait-for-jobs --timeout 10m \
     --set quack.image.tag="$tag",gateway.image.tag="$tag",worker.image.tag="$tag",control.image.tag="$tag" \
     --set tests.gateway.image.tag="$tag",tests.worker.image.tag="$tag",tests.control.image.tag="$tag" \
@@ -43,19 +43,19 @@ kind: Pod
 metadata:
   name: $name-dbt
   # Poses as a test pod, so the workers may fetch its git repo and it may reach PostgreSQL.
-  labels: {app.kubernetes.io/name: drakehouse, app.kubernetes.io/instance: drakehouse, app.kubernetes.io/component: test}
+  labels: {app.kubernetes.io/name: limnos, app.kubernetes.io/instance: limnos, app.kubernetes.io/component: test}
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false
   securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
   containers:
     - name: driver
-      image: drakehouse/worker-smoke:$tag
+      image: limnos/worker-smoke:$tag
       command: [python, /driver/upgrade-driver.py]
       securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
       env:
-        - {name: PG_PASSWORD, valueFrom: {secretKeyRef: {name: drakehouse-secrets, key: pg-password}}}
-        - {name: PG_DSN, value: "dbname=ducklake host=drakehouse-postgresql port=5432 user=ducklake application_name=load-driver password=\$(PG_PASSWORD)"}
+        - {name: PG_PASSWORD, valueFrom: {secretKeyRef: {name: limnos-secrets, key: pg-password}}}
+        - {name: PG_DSN, value: "dbname=ducklake host=limnos-postgresql port=5432 user=ducklake application_name=load-driver password=\$(PG_PASSWORD)"}
         - {name: RUNS, value: "2"}
         - {name: SLOW_SECONDS, value: "20"}
       # Guaranteed, so the kernel's OOM killer spares it: the workers fetch the project from it.
@@ -67,17 +67,17 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: $name-sql
-  labels: {app.kubernetes.io/name: drakehouse, app.kubernetes.io/instance: drakehouse, app.kubernetes.io/component: test}
+  labels: {app.kubernetes.io/name: limnos, app.kubernetes.io/instance: limnos, app.kubernetes.io/component: test}
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false
   securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
   containers:
     - name: sql
-      image: drakehouse/control-smoke:$tag
+      image: limnos/control-smoke:$tag
       securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
       env:
-        - {name: GATEWAY_TOKEN, valueFrom: {secretKeyRef: {name: drakehouse-secrets, key: gateway-admin-token}}}
+        - {name: GATEWAY_TOKEN, valueFrom: {secretKeyRef: {name: limnos-secrets, key: gateway-admin-token}}}
         - {name: HOME, value: /tmp}
         - {name: QUERIERS, value: "${QUERIERS:-32}"}
         - {name: QUERIES, value: "${QUERIES:-100}"}
@@ -93,7 +93,7 @@ spec:
           took, errors = [], []
           def client():
               try:
-                  with f.connect("grpc+tls://drakehouse-edge:443", autocommit=True, db_kwargs=kw) as c:
+                  with f.connect("grpc+tls://limnos-edge:443", autocommit=True, db_kwargs=kw) as c:
                       for _ in range(int(os.environ["QUERIES"])):
                           t = time.time()
                           try:
@@ -114,7 +114,7 @@ spec:
           for e in sorted(set(errors))[:5]: print("  error:", e)
           sys.exit(1 if errors else 0)
       volumeMounts: [{name: edge-ca, mountPath: /tls}]
-  volumes: [{name: edge-ca, secret: {secretName: drakehouse-edge-tls, items: [{key: ca.crt, path: ca.crt}]}}]
+  volumes: [{name: edge-ca, secret: {secretName: limnos-edge-tls, items: [{key: ca.crt, path: ca.crt}]}}]
 EOF
   peak=0 peak_by= ends=0
   while [ "$ends" -lt 2 ]; do
@@ -145,15 +145,15 @@ kubectl create namespace "$ns" > /dev/null
 install true
 
 stage "kind-smoke's suites through PgBouncer"
-NAMESPACE=$ns PROBE_IMAGE=drakehouse/gateway:$tag deploy/k8s-tests/smoke.sh
+NAMESPACE=$ns PROBE_IMAGE=limnos/gateway:$tag deploy/k8s-tests/smoke.sh
 
 stage "who connects to PostgreSQL"
 bouncer=$(k get pods -l app.kubernetes.io/component=pgbouncer -o jsonpath='{.items[*].status.podIP}')
 sql "SELECT usename, host(client_addr), count(*) $CONNS GROUP BY 1, 2 ORDER BY 1, 2"
 direct=$(sql "SELECT count(*) $CONNS AND host(client_addr) <> '$bouncer' AND client_addr IS NOT NULL")
 check "every connection to PostgreSQL comes from PgBouncer ($bouncer), apart from the tests'" "$([ "$direct" = 0 ] && echo ok || echo "$direct direct")"
-gw=$(sql "SELECT count(*) $CONNS AND usename = 'drakehouse_gateway' AND host(client_addr) = '$bouncer'")
-check "the gateway logs in as drakehouse_gateway through PgBouncer" "$([ "$gw" -gt 0 ] && echo ok || echo "no such connection")"
+gw=$(sql "SELECT count(*) $CONNS AND usename = 'limnos_gateway' AND host(client_addr) = '$bouncer'")
+check "the gateway logs in as limnos_gateway through PgBouncer" "$([ "$gw" -gt 0 ] && echo ok || echo "no such connection")"
 
 k create configmap upgrade-driver --from-file=deploy/k8s-tests/upgrade-driver.py > /dev/null
 stage "load with PgBouncer: ${QUERIERS:-32} concurrent SQL clients through the edge and two dbt runs"

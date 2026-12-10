@@ -1,0 +1,7 @@
+apiVersion: v2
+name: limnos
+description: Self-hosted lakehouse on DuckDB 2.0 and DuckLake
+type: application
+version: 0.2.0
+appVersion: "0.1.0"
+home: https://github.com/naaico-tech/limnos

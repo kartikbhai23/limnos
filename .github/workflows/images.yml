@@ -1,6 +1,6 @@
 # Builds the quack, gateway, worker and control images for linux/amd64 and linux/arm64, each on a
-# native runner, and publishes them to ghcr.io/naaico-tech/drakehouse-<name>: tagged with the
-# commit SHA for every push to main, and with the version (v1.2.3 -> 1.2.3) for every v* tag.
+# native runner, and publishes them to ghcr.io/naaico-tech/limnos-<name>: tagged with the
+# commit SHA for every push to master, and with the version (v1.2.3 -> 1.2.3) for every v* tag.
 name: Images
 
 on:
@@ -53,17 +53,17 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ env.REGISTRY }}/drakehouse-${{ matrix.image }}
+          images: ${{ env.REGISTRY }}/limnos-${{ matrix.image }}
 
       # Pushed by digest only; the merge job below tags the multi-platform image.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.image }}
-          build-contexts: adapter=dbt-drakehouse # the worker installs dbt-drakehouse from here
+          build-contexts: adapter=dbt-limnos # the worker installs dbt-limnos from here
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          outputs: type=image,name=${{ env.REGISTRY }}/drakehouse-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.REGISTRY }}/limnos-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
 
@@ -110,7 +110,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ env.REGISTRY }}/drakehouse-${{ matrix.image }}
+          images: ${{ env.REGISTRY }}/limnos-${{ matrix.image }}
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
@@ -119,7 +119,7 @@ jobs:
       - name: Tag the multi-platform image
         working-directory: ${{ runner.temp }}/digests
         env:
-          IMAGE: ${{ env.REGISTRY }}/drakehouse-${{ matrix.image }}
+          IMAGE: ${{ env.REGISTRY }}/limnos-${{ matrix.image }}
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           # shellcheck disable=SC2046,SC2086 # one -t per tag and one name per digest, as separate words

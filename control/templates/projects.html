@@ -27,7 +27,7 @@ write on every schema and table the project builds{% if 'users.manage' in me.per
 With a webhook, a push to the project's ref queues a run; pushes to other branches are ignored.{% if 'users.manage' in me.perms %}
 A CI token (90 days) lets CI queue a run of this project and read its runs, with
 <code>Authorization: Bearer &lt;token&gt;</code>, if the service account's roles allow it.
-It also works with the gateway, for dbt run from outside with dbt-drakehouse, if those roles include Run SQL.
+It also works with the gateway, for dbt run from outside with dbt-limnos, if those roles include Run SQL.
 Revoke it on the <a href="/tokens">SQL tokens</a> page.{% endif %}</p>
 <h2>Schedules</h2>
 <p class="muted">Cron expressions in UTC: minute hour day month weekday.</p>

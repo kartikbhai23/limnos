@@ -94,63 +94,63 @@ func (m *metrics) middleware() flight.ServerMiddleware {
 func (m *metrics) write(w io.Writer, p *pool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	fmt.Fprint(w, "# HELP drakehouse_gateway_calls_total Flight SQL calls by method and gRPC status code.\n"+
-		"# TYPE drakehouse_gateway_calls_total counter\n")
+	fmt.Fprint(w, "# HELP limnos_gateway_calls_total Flight SQL calls by method and gRPC status code.\n"+
+		"# TYPE limnos_gateway_calls_total counter\n")
 	keys := make([][2]string, 0, len(m.calls))
 	for k := range m.calls {
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool { return keys[i][0]+" "+keys[i][1] < keys[j][0]+" "+keys[j][1] })
 	for _, k := range keys {
-		fmt.Fprintf(w, "drakehouse_gateway_calls_total{method=%q,code=%q} %d\n", k[0], k[1], m.calls[k])
+		fmt.Fprintf(w, "limnos_gateway_calls_total{method=%q,code=%q} %d\n", k[0], k[1], m.calls[k])
 	}
 
-	fmt.Fprint(w, "# HELP drakehouse_gateway_refusals_total Calls refused: busy (no query slot in time), denied (no grant), unauthenticated.\n"+
-		"# TYPE drakehouse_gateway_refusals_total counter\n")
+	fmt.Fprint(w, "# HELP limnos_gateway_refusals_total Calls refused: busy (no query slot in time), denied (no grant), unauthenticated.\n"+
+		"# TYPE limnos_gateway_refusals_total counter\n")
 	reasons := make([]string, 0, len(m.refused))
 	for r := range m.refused {
 		reasons = append(reasons, r)
 	}
 	sort.Strings(reasons)
 	for _, r := range reasons {
-		fmt.Fprintf(w, "drakehouse_gateway_refusals_total{reason=%q} %d\n", r, m.refused[r])
+		fmt.Fprintf(w, "limnos_gateway_refusals_total{reason=%q} %d\n", r, m.refused[r])
 	}
 
-	fmt.Fprint(w, "# HELP drakehouse_gateway_queue_wait_seconds Time queries waited for a query slot, including those refused as busy.\n"+
-		"# TYPE drakehouse_gateway_queue_wait_seconds histogram\n")
+	fmt.Fprint(w, "# HELP limnos_gateway_queue_wait_seconds Time queries waited for a query slot, including those refused as busy.\n"+
+		"# TYPE limnos_gateway_queue_wait_seconds histogram\n")
 	var n uint64
 	for i, le := range waitBuckets {
 		n += m.waits[i]
-		fmt.Fprintf(w, "drakehouse_gateway_queue_wait_seconds_bucket{le=\"%g\"} %d\n", le, n)
+		fmt.Fprintf(w, "limnos_gateway_queue_wait_seconds_bucket{le=\"%g\"} %d\n", le, n)
 	}
 	n += m.waits[len(waitBuckets)]
-	fmt.Fprintf(w, "drakehouse_gateway_queue_wait_seconds_bucket{le=\"+Inf\"} %d\n", n)
-	fmt.Fprintf(w, "drakehouse_gateway_queue_wait_seconds_sum %g\ndrakehouse_gateway_queue_wait_seconds_count %d\n", m.waitSum, n)
+	fmt.Fprintf(w, "limnos_gateway_queue_wait_seconds_bucket{le=\"+Inf\"} %d\n", n)
+	fmt.Fprintf(w, "limnos_gateway_queue_wait_seconds_sum %g\nlimnos_gateway_queue_wait_seconds_count %d\n", m.waitSum, n)
 
-	fmt.Fprintf(w, "# HELP drakehouse_gateway_queries_waiting Queries waiting for a query slot now.\n"+
-		"# TYPE drakehouse_gateway_queries_waiting gauge\ndrakehouse_gateway_queries_waiting %d\n", m.waiting)
+	fmt.Fprintf(w, "# HELP limnos_gateway_queries_waiting Queries waiting for a query slot now.\n"+
+		"# TYPE limnos_gateway_queries_waiting gauge\nlimnos_gateway_queries_waiting %d\n", m.waiting)
 	total, free := p.counts()
-	fmt.Fprintf(w, "# HELP drakehouse_gateway_query_slots Query slots on Quack servers in rotation (MAX_CONCURRENT_QUERIES each) and how many are free now.\n"+
-		"# TYPE drakehouse_gateway_query_slots gauge\n"+
-		"drakehouse_gateway_query_slots{state=\"total\"} %d\ndrakehouse_gateway_query_slots{state=\"free\"} %d\n", total, free)
-	fmt.Fprint(w, "# HELP drakehouse_gateway_quack_up Whether each Quack server is in rotation (1) or can't be reached (0).\n"+
-		"# TYPE drakehouse_gateway_quack_up gauge\n")
+	fmt.Fprintf(w, "# HELP limnos_gateway_query_slots Query slots on Quack servers in rotation (MAX_CONCURRENT_QUERIES each) and how many are free now.\n"+
+		"# TYPE limnos_gateway_query_slots gauge\n"+
+		"limnos_gateway_query_slots{state=\"total\"} %d\nlimnos_gateway_query_slots{state=\"free\"} %d\n", total, free)
+	fmt.Fprint(w, "# HELP limnos_gateway_quack_up Whether each Quack server is in rotation (1) or can't be reached (0).\n"+
+		"# TYPE limnos_gateway_quack_up gauge\n")
 	for _, srv := range p.status() {
 		up := 0
 		if srv["up"].(bool) {
 			up = 1
 		}
-		fmt.Fprintf(w, "drakehouse_gateway_quack_up{server=%q} %d\n", srv["uri"], up)
+		fmt.Fprintf(w, "limnos_gateway_quack_up{server=%q} %d\n", srv["uri"], up)
 	}
-	fmt.Fprint(w, "# HELP drakehouse_gateway_models_pinned dbt models pinned to each Quack server now (see pin.go).\n"+
-		"# TYPE drakehouse_gateway_models_pinned gauge\n")
+	fmt.Fprint(w, "# HELP limnos_gateway_models_pinned dbt models pinned to each Quack server now (see pin.go).\n"+
+		"# TYPE limnos_gateway_models_pinned gauge\n")
 	for _, srv := range p.status() {
-		fmt.Fprintf(w, "drakehouse_gateway_models_pinned{server=%q} %d\n", srv["uri"], srv["pinned"])
+		fmt.Fprintf(w, "limnos_gateway_models_pinned{server=%q} %d\n", srv["uri"], srv["pinned"])
 	}
-	fmt.Fprint(w, "# HELP drakehouse_gateway_models_total dbt models pinned to each Quack server since the gateway started.\n"+
-		"# TYPE drakehouse_gateway_models_total counter\n")
+	fmt.Fprint(w, "# HELP limnos_gateway_models_total dbt models pinned to each Quack server since the gateway started.\n"+
+		"# TYPE limnos_gateway_models_total counter\n")
 	for _, srv := range p.status() {
-		fmt.Fprintf(w, "drakehouse_gateway_models_total{server=%q} %d\n", srv["uri"], srv["models"])
+		fmt.Fprintf(w, "limnos_gateway_models_total{server=%q} %d\n", srv["uri"], srv["models"])
 	}
 }
 

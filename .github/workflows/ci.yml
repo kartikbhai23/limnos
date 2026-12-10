@@ -1,4 +1,4 @@
-# Tests every pull request and every push to main: Python lint and the Helm chart, the gateway's Go tests and vet, then the Compose
+# Tests every pull request and every push to master: Python lint and the Helm chart, the gateway's Go tests and vet, then the Compose
 # stack from a clean checkout (`make up` writes .env) with its three smoke suites.
 name: CI
 
@@ -44,13 +44,13 @@ jobs:
           persist-credentials: false
 
       - run: pipx run ruff==0.15.12 check .
-      - run: helm lint deploy/helm/drakehouse -f deploy/helm/drakehouse/values-trial.yaml
+      - run: helm lint deploy/helm/limnos -f deploy/helm/limnos/values-trial.yaml
       - name: Render the chart with production and trial values
         run: |
-          helm template t deploy/helm/drakehouse \
+          helm template t deploy/helm/limnos \
             --set postgresql.host=pg.example,s3.endpoint=https://s3.example \
             --set secrets.pgPassword=x,secrets.s3AccessKey=x,secrets.s3SecretKey=x > /dev/null
-          helm template t deploy/helm/drakehouse -f deploy/helm/drakehouse/values-trial.yaml > /dev/null
+          helm template t deploy/helm/limnos -f deploy/helm/limnos/values-trial.yaml > /dev/null
 
   compose:
     runs-on: ubuntu-24.04

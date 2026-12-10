@@ -2,13 +2,13 @@
 # instead of the published ones from GHCR. Each script still sets the tag (KIND_TAG).
 quack:
   image:
-    repository: drakehouse/quack
+    repository: limnos/quack
 gateway:
   image:
-    repository: drakehouse/gateway
+    repository: limnos/gateway
 worker:
   image:
-    repository: drakehouse/worker
+    repository: limnos/worker
 control:
   image:
-    repository: drakehouse/control
+    repository: limnos/control

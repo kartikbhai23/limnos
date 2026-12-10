@@ -1,7 +1,7 @@
-Drakehouse
+Limnos
 Copyright 2026 NAAICO
 
-This product includes software developed by NAAICO and the Drakehouse contributors.
+This product includes software developed by NAAICO and the Limnos contributors.
 
 control/templates/vendor/datatables-3.1.6.min.js is DataTables, copyright SpryMedia Limited
 and other contributors, under the MIT licence in control/templates/vendor/datatables-LICENSE.txt.

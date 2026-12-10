@@ -3,8 +3,8 @@
 // So one dbt run can spread its models over a pool's servers while each model's statements stay
 // together.
 //
-// A pin is keyed on the caller, the client connection (the x-drakehouse-session header, which
-// dbt-drakehouse sets to a new id per connection) and the node_id in dbt's query comment, or ""
+// A pin is keyed on the caller, the client connection (the x-limnos-session header, which
+// dbt-limnos sets to a new id per connection) and the node_id in dbt's query comment, or ""
 // for a transaction without one. A BEGIN with a session header opens a pin: it takes a query slot
 // (see pool.take: fewest pinned models, then most free slots, and at most one fewer pinned models
 // than a server has slots, so other clients always find one) and holds it, and the slot's Quack
@@ -16,7 +16,7 @@
 // ends) and fails the model, for `dbt retry` to rerun. Only a failure before BEGIN is retried
 // here, on another server: nothing has run yet. The same goes for a gateway that stops: the edge
 // sends the session's next calls to another gateway, which has no pin for them, and refuses each
-// statement dbt-drakehouse marks as inside a transaction rather than run it on its own.
+// statement dbt-limnos marks as inside a transaction rather than run it on its own.
 package main
 
 import (
@@ -76,8 +76,8 @@ var (
 	// unchecked inside a pin, so the match must be exact: anything left over fails closed.
 	txStatement = regexp.MustCompile(`(?i)^\s*(BEGIN|START|COMMIT|END|ROLLBACK|ABORT)(\s+(TRANSACTION|WORK))?\s*;?\s*$`)
 	comments    = regexp.MustCompile(`(?s)/\*.*?\*/|--[^\n]*`)
-	// dbt-drakehouse marks the statements it sends inside an open transaction.
-	inTransaction = regexp.MustCompile(`/\* drakehouse: in transaction \*/`)
+	// dbt-limnos marks the statements it sends inside an open transaction.
+	inTransaction = regexp.MustCompile(`/\* limnos: in transaction \*/`)
 )
 
 // errNoPin refuses a statement marked as inside a transaction that has no pin here: run on its own
@@ -104,7 +104,7 @@ func txWord(q string) string {
 // keyFor returns q's pin key, or false if the client sent no session header.
 func keyFor(ctx context.Context, q string) (pinKey, bool) {
 	md, _ := metadata.FromIncomingContext(ctx)
-	ids := md.Get("x-drakehouse-session")
+	ids := md.Get("x-limnos-session")
 	p := caller(ctx)
 	if len(ids) == 0 || ids[0] == "" || p == nil {
 		return pinKey{}, false

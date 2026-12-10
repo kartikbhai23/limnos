@@ -10,11 +10,11 @@ We aim to acknowledge a report within a week, keep you updated while we fix it, 
 
 ## Supported versions
 
-Drakehouse has no release yet. Until it does, fixes go to `main` only. After 0.1.0, fixes go to the latest release.
+Limnos has no release yet. Until it does, fixes go to `master` only. After 0.1.0, fixes go to the latest release.
 
 ## What counts
 
-Drakehouse sits between SQL clients and the data, so we treat these as vulnerabilities:
+Limnos sits between SQL clients and the data, so we treat these as vulnerabilities:
 
 - A way to read or write a table, or run a statement, that the caller's grants don't allow, through the gateway or the control plane.
 - A way for a Quack server to reach local files, URLs, other buckets or extension installs that its locked-down configuration refuses.
@@ -22,8 +22,8 @@ Drakehouse sits between SQL clients and the data, so we treat these as vulnerabi
 - Privilege escalation in the admin panel or API, such as a user giving themselves a role they may not grant.
 - A Helm chart or Compose default that exposes a service or secret it shouldn't.
 
-These are not vulnerabilities in Drakehouse:
+These are not vulnerabilities in Limnos:
 
 - Anything a holder of the gateway's break-glass admin token or the Quack token can do: those tokens grant full access by design.
 - The development stack's self-signed certificates and its listening on localhost only.
-- Bugs in DuckDB, DuckLake, dbt or other dependencies that Drakehouse doesn't make worse. Report those to their projects. If Drakehouse exposes one in a way it shouldn't, report it here too.
+- Bugs in DuckDB, DuckLake, dbt or other dependencies that Limnos doesn't make worse. Report those to their projects. If Limnos exposes one in a way it shouldn't, report it here too.

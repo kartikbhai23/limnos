@@ -31,12 +31,12 @@ cur.execute("SHOW ALL TABLES")
 print(cur.fetch_arrow_table())</code></pre></div>
 
   <h2>dbt</h2>
-  <p class="muted">Install the adapter from the repository's <code>dbt-drakehouse</code> folder, then add a target to <code>profiles.yml</code>:</p>
+  <p class="muted">Install the adapter from the repository's <code>dbt-limnos</code> folder, then add a target to <code>profiles.yml</code>:</p>
   <div class="copy"><pre><code>my_project:
   target: lake
   outputs:
     lake:
-      type: drakehouse
+      type: limnos
       uri: {{ uri }}
       token: "{{ '{{' }} env_var('SQL_TOKEN') {{ '}}' }}"
       tls_root_certs: ca.pem

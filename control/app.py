@@ -49,7 +49,7 @@ import cron
 
 env = os.environ
 DSN = env["PG_DSN"]
-COOKIE = "drakehouse_session"
+COOKIE = "limnos_session"
 SESSION_HOURS = 12
 MUST_CHANGE = "Change your password first"
 hasher = PasswordHasher()
@@ -319,7 +319,7 @@ def setup():
     with connect() as conn, conn.transaction():
         # Concurrent CREATE ... IF NOT EXISTS can still collide, so control planes take turns. Workers of
         # earlier versions take the same lock around their own copy of the queue tables.
-        lock(conn, "drakehouse.control")
+        lock(conn, "limnos.control")
         conn.execute(SCHEMA)
         for key, (label, perms) in ROLES.items():
             conn.execute("INSERT INTO control.roles VALUES (%s, %s, %s, true) ON CONFLICT (name) DO UPDATE "
@@ -411,7 +411,7 @@ async def lifespan(_):
     yield
 
 
-app = FastAPI(title="Drakehouse control plane", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Limnos control plane", lifespan=lifespan, docs_url=None, redoc_url=None)
 
 
 # ---------- requests, responses and permissions ----------
@@ -618,8 +618,8 @@ if OIDC_ISSUER:
                    client_kwargs={"scope": env.get("OIDC_SCOPES") or "openid profile email"})
     # Holds the sign-in's state and nonce between the redirect and the callback, in a signed cookie. The key
     # comes from the client secret, so every control plane replica accepts it.
-    app.add_middleware(SessionMiddleware, session_cookie="drakehouse_sso", max_age=600, same_site="lax",
-                       secret_key=hmac.new(env["OIDC_CLIENT_SECRET"].encode(), b"drakehouse sso state",
+    app.add_middleware(SessionMiddleware, session_cookie="limnos_sso", max_age=600, same_site="lax",
+                       secret_key=hmac.new(env["OIDC_CLIENT_SECRET"].encode(), b"limnos sso state",
                                            hashlib.sha256).hexdigest())
 templates.env.globals["sso_label"] = OIDC_LABEL if OIDC_ISSUER else None
 
@@ -663,7 +663,7 @@ def sso_sign_in(request, claims):
         raise HTTPException(400, "Single sign-on failed: the provider sent no ID token subject")
     subject = f"{OIDC_ISSUER} {claims['sub']}"
     with connect() as conn, conn.transaction():
-        lock(conn, "drakehouse.users")
+        lock(conn, "limnos.users")
         roles = sso_roles(conn, claims)
         user = conn.execute("SELECT u.id, u.username, u.disabled, coalesce(array_agg(r.role) FILTER "
                             "(WHERE r.role IS NOT NULL), '{}') AS roles FROM control.users u "
@@ -761,7 +761,7 @@ def overview(request: Request, conn: DB, user=need("view")):
 
 def target_user(conn, uid):
     """Lock user changes for this transaction and load the user being changed."""
-    lock(conn, "drakehouse.users")
+    lock(conn, "limnos.users")
     target = conn.execute(USERS + "WHERE u.id = %s GROUP BY u.id", [uid]).fetchone()
     if not target:
         raise HTTPException(404, "No such user")
@@ -926,7 +926,7 @@ def accept_invite(request: Request, conn: DB, token: str, password: Annotated[st
     with conn.transaction():
         inv = open_invite(conn, token)
         check_password(password)
-        lock(conn, "drakehouse.users")
+        lock(conn, "limnos.users")
         if conn.execute("SELECT 1 FROM control.users WHERE username = %s", [inv["username"]]).fetchone():
             raise HTTPException(409, "That username was taken after the invite was made: ask for a new one")
         uid = conn.execute("INSERT INTO control.users (username, password_hash, must_change_password) "
@@ -1495,7 +1495,7 @@ def session_token(conn, request, user):
     and its row is tied to the session: sign-out, expiry or disabling the user removes it."""
     cookie = request.cookies[COOKIE]
     token = "dh_" + base64.urlsafe_b64encode(
-        hmac.new(cookie.encode(), b"drakehouse queries page", hashlib.sha256).digest()).decode().rstrip("=")
+        hmac.new(cookie.encode(), b"limnos queries page", hashlib.sha256).digest()).decode().rstrip("=")
     name = "Queries page, signed-in session"
     with conn.transaction():
         if conn.execute("INSERT INTO control.api_tokens (user_id, name, token_hash, hint, session_hash, expires_at) "
@@ -1598,6 +1598,10 @@ def download_csv(request: Request, conn: DB, sql: Annotated[str, Form()], user=n
         return queries_page(request, conn, user, sql=sql, error=str(e).splitlines()[0])
 
     def chunks():
+        # cur has to stay referenced until this generator finishes. Starlette
+        # iterates it only after the endpoint returns, and the connection tracks
+        # cursors in a weak set, so an unreferenced cursor is collected and
+        # Cursor.__del__ closes the Arrow reader before the first batch.
         buf = io.BytesIO()
         try:
             w = pacsv.CSVWriter(buf, reader.schema)  # writes the header now
@@ -1607,7 +1611,10 @@ def download_csv(request: Request, conn: DB, sql: Annotated[str, Form()], user=n
                 buf.seek(0), buf.truncate()
             yield buf.getvalue()
         finally:
-            c.close()
+            try:
+                cur.close()
+            finally:
+                c.close()
     return StreamingResponse(chunks(), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": 'attachment; filename="query.csv"'})
 

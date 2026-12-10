@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please don't include secrets: redact tokens, passwords and the contents of `deploy/compose/.env`. Security problems go through [private reporting](https://github.com/naaico-tech/drakehouse/security/advisories/new) instead.
+        Thanks for reporting. Please don't include secrets: redact tokens, passwords and the contents of `deploy/compose/.env`. Security problems go through [private reporting](https://github.com/naaico-tech/limnos/security/advisories/new) instead.
   - type: textarea
     id: what-happened
     attributes:
@@ -31,7 +31,7 @@ body:
         - Docker Compose (make up)
         - Helm chart on kind
         - Helm chart on another Kubernetes cluster
-        - dbt-drakehouse from outside the stack
+        - dbt-limnos from outside the stack
         - Other
     validations:
       required: true
@@ -46,7 +46,7 @@ body:
         - Quack servers
         - Control plane or admin panel
         - dbt worker
-        - dbt-drakehouse adapter
+        - dbt-limnos adapter
         - Edge (Caddy, TLS)
         - Helm chart
         - Docs

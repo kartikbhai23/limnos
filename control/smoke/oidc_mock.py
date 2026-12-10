@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from authlib.jose import JsonWebKey, jwt
 
 ISSUER = os.environ.get("OIDC_MOCK_ISSUER", "http://oidc-mock:9999")
-CLIENT_ID = os.environ.get("OIDC_MOCK_CLIENT_ID", "drakehouse")
+CLIENT_ID = os.environ.get("OIDC_MOCK_CLIENT_ID", "limnos")
 CLIENT_SECRET = os.environ.get("OIDC_MOCK_CLIENT_SECRET", "mock-secret")
 KEY = JsonWebKey.generate_key("RSA", 2048, is_private=True, options={"kid": "mock"})
 nxt = {"sub": "nobody"}  # who the next authorization signs in

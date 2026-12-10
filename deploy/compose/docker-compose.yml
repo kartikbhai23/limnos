@@ -2,7 +2,7 @@
 # (RustFS), two locked-down Quack servers, the Flight SQL gateway, the dbt worker and the
 # control plane, behind an edge proxy that serves TLS. Credentials come from .env, which
 # `make init` writes with random secrets. Only the edge publishes a port, on this machine by default.
-name: drakehouse
+name: limnos
 
 services:
   # Refuses to start the stack while .env holds a change-me placeholder (see check-env.sh).
@@ -134,7 +134,7 @@ services:
       # Personal tokens, users and grants are read from the control plane's tables here, with a login
       # of its own that the control plane creates: it can read those, write the statement log, and
       # report to the panel's Workers page.
-      PG_DSN: dbname=ducklake host=postgres user=drakehouse_gateway password=${GATEWAY_PG_PASSWORD:?run make init to create deploy/compose/.env}
+      PG_DSN: dbname=ducklake host=postgres user=limnos_gateway password=${GATEWAY_PG_PASSWORD:?run make init to create deploy/compose/.env}
       # Each statement goes to the Quack server with the most free slots (MAX_CONCURRENT_QUERIES each).
       QUACK_URIS: quack:quack-0:9494,quack:quack-1:9494
       QUACK_TOKEN: ${QUACK_TOKEN}
@@ -162,7 +162,7 @@ services:
     build:
       context: ../../worker
       additional_contexts:
-        adapter: ../../dbt-drakehouse # dbt-drakehouse, which runs dbt through the gateway
+        adapter: ../../dbt-limnos # dbt-limnos, which runs dbt through the gateway
     restart: unless-stopped
     depends_on:
       postgres:
@@ -202,7 +202,7 @@ services:
       GATEWAY_URI: grpc://gateway:31337
       GATEWAY_TOKEN: ${GATEWAY_ADMIN_TOKEN}
       # The gateway's database login, created or updated at start with only the grants it needs.
-      GATEWAY_PG_USER: drakehouse_gateway
+      GATEWAY_PG_USER: limnos_gateway
       GATEWAY_PG_PASSWORD: ${GATEWAY_PG_PASSWORD}
       # Object storage, to serve run artifacts (runs/<id>/ in the lake bucket).
       S3_ENDPOINT: s3:9000
@@ -233,7 +233,7 @@ services:
         condition: service_healthy
     environment:
       OIDC_ISSUER: http://oidc-mock:9999
-      OIDC_CLIENT_ID: drakehouse
+      OIDC_CLIENT_ID: limnos
       OIDC_CLIENT_SECRET: mock-secret
       OIDC_ROLE_MAP: analysts=analyst,viewers=viewer,readers=viewer
       OIDC_LABEL: the mock provider
@@ -260,16 +260,16 @@ services:
       CONTROL_ADMIN_PASSWORD: ${CONTROL_ADMIN_PASSWORD:-}
       SSO_URL: http://control-sso:8080
       OIDC_MOCK: http://oidc-mock:9999
-      GATEWAY_PG_DSN: dbname=ducklake host=postgres user=drakehouse_gateway password=${GATEWAY_PG_PASSWORD}
+      GATEWAY_PG_DSN: dbname=ducklake host=postgres user=limnos_gateway password=${GATEWAY_PG_PASSWORD}
     volumes:
       - ../../examples:/examples:ro
       - tls:/tls:ro
 
-  # dbt through the gateway with dbt-drakehouse, from a network of its own that reaches only the edge,
+  # dbt through the gateway with dbt-limnos, from a network of its own that reaches only the edge,
   # like a laptop or a CI runner (`make dbt-gateway-smoke`).
   dbt-gateway-smoke:
     build:
-      context: ../../dbt-drakehouse
+      context: ../../dbt-limnos
       dockerfile: smoke/Dockerfile
     profiles: [test]
     depends_on:
@@ -295,7 +295,7 @@ services:
   # gateways' metrics.
   dbt-distributed-test:
     build:
-      context: ../../dbt-drakehouse
+      context: ../../dbt-limnos
       dockerfile: smoke/Dockerfile
     profiles: [test]
     command: ["python", "/distributed_test.py"]
@@ -329,7 +329,7 @@ services:
       GATEWAY_PORT: "31337"
       CONTROL_UPSTREAM: control:8080
     volumes:
-      - ../helm/drakehouse/files/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../helm/limnos/files/Caddyfile:/etc/caddy/Caddyfile:ro
       - tls:/tls:ro
       - edge-data:/data # Let's Encrypt certificates, when EDGE_HOST is set
     ports:

@@ -344,9 +344,15 @@ check("the overview shows the Quack server's DuckDB version",
 check("its health strip counts the Quack servers and gateways, all up, and the broken run among today's failures",
       body["quack_servers"] and all(q["up"] for q in body["quack_servers"]) and any(g["up"] for g in body["gateways"])
       and body["failed_day"] >= 1, (body.get("quack_servers"), body.get("failed_day")))
+# Earlier steps stop dbt workers on purpose, and the overview lists a stopped one as down for ten minutes, so check
+# that the warning matches what the overview itself reports as down rather than expecting none.
+_, fleet_now = admin.get("/")
+down = ([q["quack"] for q in fleet_now["quack_servers"] if not q["up"]]
+        + [g["gateway"] for g in fleet_now["gateways"] if not g["up"]]
+        + [w["worker"] for w in fleet_now["dbt_workers"] if not w["up"]])
 status, page = admin.get("/", html=True)
-check("and shows no out-of-rotation warning", status == 200 and 'class="tiles"' in page and "Out of rotation" not in page,
-      status)
+check("and warns about exactly what is out of rotation", status == 200 and 'class="tiles"' in page
+      and ("Out of rotation" in page) == bool(down) and all(n in page for n in down), down or status)
 statuses = [r["status"] for r in body["latest"]]
 mine = {r["project_id"]: r["status"] for r in body["latest"] if r["project_id"] in (good, broken)}
 check("the overview lists each project's latest run, failures first",

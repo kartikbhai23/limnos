@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Drakehouse should do.
+description: Suggest something Limnos should do.
 labels: [enhancement]
 body:
   - type: textarea

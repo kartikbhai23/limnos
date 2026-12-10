@@ -1,4 +1,4 @@
-module github.com/naaico-tech/drakehouse/gateway
+module github.com/naaico-tech/limnos/gateway
 
 go 1.26.0
 

@@ -14,7 +14,7 @@ sweep: deleting a Kubernetes namespace deletes the bundled PostgreSQL alongside 
 runs could never be recorded, and they would otherwise wait out their whole grace period.
 
 Each project runs as its own service account (created by the control plane). By default dbt runs with the
-drakehouse adapter through the gateway (GATEWAY_URI), with a token the worker makes for that account for this
+limnos adapter through the gateway (GATEWAY_URI), with a token the worker makes for that account for this
 run only (see run_token), so the gateway checks every statement, hooks and macros included, against the
 account's grants. dbt gets none of the worker's lake, bucket or PostgreSQL credentials then. A worker with
 DIRECT_ATTACH=true attaches the lake itself instead, as before: hooks and macros then run with full lake access.
@@ -81,7 +81,7 @@ GROUP BY q.project_id ORDER BY min(q.queued_at), min(q.id)
 """
 # Held until the claim commits, so claims of one project take turns. A transaction lock, not a
 # session lock: it works through PgBouncer's transaction pooling.
-LOCK_PROJECT = "SELECT pg_try_advisory_xact_lock(hashtext('drakehouse.project'), %s::int)"
+LOCK_PROJECT = "SELECT pg_try_advisory_xact_lock(hashtext('limnos.project'), %s::int)"
 # Every poll: fail running runs whose worker is gone, in any project. Only runs with a heartbeat: a
 # worker from before heartbeat_at may still be running one without, which FAIL_STALE handles.
 SWEEP = """
@@ -181,7 +181,7 @@ def heartbeat(run_id, done, token):
     while not done.wait(HEARTBEAT_SECONDS):
         try:
             conn = conn or psycopg.connect(os.environ["PG_DSN"], autocommit=True, connect_timeout=10,
-                                           application_name=f"drakehouse-heartbeat {WORKER}")
+                                           application_name=f"limnos-heartbeat {WORKER}")
             conn.execute(HEARTBEAT, {"stale": STALE, "token": token.get("id"), "run": run_id})
             alive = time.monotonic()
         except psycopg.Error as e:
@@ -224,7 +224,7 @@ def refusal(conn, project_id, cwd, env, dbt, target):
         return None
     p = subprocess.run(dbt + ["--quiet", "ls", "--resource-type", "model", "--resource-type", "seed",
                               "--resource-type", "snapshot", "--output", "json", "--output-keys", "database", "schema",
-                              "alias", "--profile", "drakehouse", "--target", target],
+                              "alias", "--profile", "limnos", "--target", target],
                        cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.returncode:
         return f"dbt ls failed, so what the project builds is unknown:\n{p.stdout}"
@@ -245,7 +245,7 @@ def refusal(conn, project_id, cwd, env, dbt, target):
 
 def run_token(conn, run_id, project_id, token):
     """A new token for the project's service account, for this run only, or None if it has no account. It is
-    never logged: dbt gets it as DBT_ENV_SECRET_DRAKEHOUSE_TOKEN, which dbt masks in its output and lets only the
+    never logged: dbt gets it as DBT_ENV_SECRET_LIMNOS_TOKEN, which dbt masks in its output and lets only the
     profile read. Its row lives in control.api_tokens like a CI token's, so the gateway accepts it with the
     account's grants. It expires STALE from now, the heartbeat keeps pushing that out, and the worker deletes the
     row once dbt is done (token["id"]); the gateway may honour a deleted token for its cache time (30 s) more."""
@@ -281,7 +281,7 @@ def execute(log, conn, tmp, run_id, token, project_id, git_url, git_ref, target_
                        "gateway (the control plane creates one when it starts).\n")
             return False, None
         env = {k: v for k, v in env.items() if k.startswith("DBT_") or k in GATEWAY_ENV}
-        env["DBT_ENV_SECRET_DRAKEHOUSE_TOKEN"], target = secret, "gateway"
+        env["DBT_ENV_SECRET_LIMNOS_TOKEN"], target = secret, "gateway"
     dbt = ["dbt", "--no-use-colors"]
     if any(Path(tmp, f).exists() for f in ("packages.yml", "dependencies.yml")):
         if sh(log, tmp, dbt + ["deps"], env):
@@ -292,7 +292,7 @@ def execute(log, conn, tmp, run_id, token, project_id, git_url, git_ref, target_
     rr, results = Path(tmp, "target", "run_results.json"), {}
 
     def attempt(command):  # one dbt invocation; its per-node results replace earlier attempts' for those nodes
-        ok = sh(log, tmp, dbt + [command, "--profile", "drakehouse", "--target", target], env) == 0
+        ok = sh(log, tmp, dbt + [command, "--profile", "limnos", "--target", target], env) == 0
         done = json.loads(rr.read_text())["results"] if rr.exists() else []
         keep = ("unique_id", "status", "message", "execution_time", "thread_id")
         for r in done:  # execute's start and end draw the run's timeline in the panel

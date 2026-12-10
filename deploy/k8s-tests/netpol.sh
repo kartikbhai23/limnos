@@ -1,10 +1,10 @@
 #!/bin/sh
 # NetworkPolicy test: probe pods the chart's policies don't allow must fail to connect, and allowed
 # ones must connect (which also shows the probe works and the CNI isn't just dropping everything).
-# Runs against release drakehouse in NAMESPACE (default: kubectl's current namespace). Prints PASS or
+# Runs against release limnos in NAMESPACE (default: kubectl's current namespace). Prints PASS or
 # FAIL per probe; the exit code is the number of failures.
 #
-#   PROBE_IMAGE=drakehouse/gateway:kind deploy/k8s-tests/netpol.sh
+#   PROBE_IMAGE=limnos/gateway:kind deploy/k8s-tests/netpol.sh
 #
 # With PgBouncer on, workers must reach PostgreSQL only through it. With an external PostgreSQL and
 # bucket, set PG_ADDR and S3_ADDR to "<host> <port>", and DECOY to a host listening on both ports
@@ -15,15 +15,15 @@
 # component alone. Each probe waits 3s first: kindnet starts filtering a new pod a second or two
 # after it starts.
 set -u
-image=${PROBE_IMAGE:-drakehouse/gateway:kind} # any image with bash and timeout
+image=${PROBE_IMAGE:-limnos/gateway:kind} # any image with bash and timeout
 ns=${NAMESPACE:-$(kubectl config view --minify -o jsonpath='{..namespace}')}
 ns=${ns:-default}
-rel=drakehouse
+rel=limnos
 pg=${PG_ADDR:-$rel-postgresql 5432}
 s3=${S3_ADDR:-$rel-s3 9000}
 fails=0
 
-as() { echo "app.kubernetes.io/name=drakehouse,app.kubernetes.io/instance=$rel,app.kubernetes.io/component=$1"; }
+as() { echo "app.kubernetes.io/name=limnos,app.kubernetes.io/instance=$rel,app.kubernetes.io/component=$1"; }
 
 # probe <name> <labels> <host> <port> <open|blocked>
 probe() {

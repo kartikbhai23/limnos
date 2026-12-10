@@ -1,0 +1,176 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy -}}
+{{- $ctx := . -}}
+# Network policies: nothing reaches the release's pods unless allowed below, and the Quack servers,
+# gateways, control plane, edge and jobs reach only what they need. They need a CNI that enforces
+# NetworkPolicy (kind's kindnet, Calico, Cilium, most managed clusters).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "limnos.fullname" . }}-default-deny
+  labels:
+    {{- include "limnos.labels" (list . "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+---
+# Quack servers: only the gateways, on 9494; out only to the catalog and the bucket.
+{{ include "limnos.npMeta" (list . "quack") }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "limnos.peer" (list . "gateway") | nindent 8 }}
+        {{- include "limnos.npExtraFrom" (list . "quack") }}
+      ports: [{port: 9494}]
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    {{- include "limnos.egressPg" . | indent 4 }}
+    {{- include "limnos.egressS3" . | indent 4 }}
+---
+# Gateways: Flight SQL from the edge, from the control plane, which queries the lake for its
+# overview page, and from workers unless they attach the lake directly; metrics from wherever metricsFrom allows. Out to the Quack servers and the catalog.
+{{ include "limnos.npMeta" (list . "gateway") }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "limnos.peer" (list . "edge") | nindent 8 }}
+        {{- include "limnos.peer" (list . "control") | nindent 8 }}
+        {{- if and .Values.worker.enabled (not .Values.worker.directAttach) }}
+        {{- include "limnos.peer" (list . "worker") | nindent 8 }}
+        {{- end }}
+        {{- include "limnos.npExtraFrom" (list . "gateway") }}
+      ports: [{port: 31337}]
+    - ports: [{port: 9090}]
+      {{- with $np.metricsFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    - to:
+        {{- include "limnos.peer" (list . "quack") | nindent 8 }}
+      ports: [{port: 9494}]
+    {{- include "limnos.egressPg" . | indent 4 }}
+---
+# Control plane: HTTP from the edge. Out to the catalog, the gateways, and the bucket for run
+# artifacts and the Settings page's backup listing.
+{{ include "limnos.npMeta" (list . "control") }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "limnos.peer" (list . "edge") | nindent 8 }}
+        {{- include "limnos.npExtraFrom" (list . "control") }}
+      ports: [{port: 8080}]
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    {{- include "limnos.egressPg" . | indent 4 }}
+    {{- if .Values.pgbouncer.enabled }}
+    {{- include "limnos.egressPgServer" . | indent 4 }}{{/* its init container waits on the server */}}
+    {{- end }}
+    {{- include "limnos.egressS3" . | indent 4 }}
+    - to:
+        {{- include "limnos.peer" (list . "gateway") | nindent 8 }}
+      ports: [{port: 31337}]
+---
+# Edge: the one way in, from anywhere. Out to the gateways and the control plane.
+{{ include "limnos.npMeta" (list . "edge") }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: 8443}]
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    - to:
+        {{- include "limnos.peer" (list . "gateway") | nindent 8 }}
+      ports: [{port: 31337}]
+    - to:
+        {{- include "limnos.peer" (list . "control") | nindent 8 }}
+      ports: [{port: 8080}]
+{{- if .Values.worker.enabled }}
+---
+# Workers: nothing comes in. Out to the catalog (the run queue), the bucket (run artifacts, and the
+# lake's files when attached directly), Git servers (workerEgress) and the gateways that run their dbt.
+{{ include "limnos.npMeta" (list . "worker") }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    {{- if not .Values.worker.directAttach }}
+    - to:
+        {{- include "limnos.peer" (list . "gateway") | nindent 8 }}
+      ports: [{port: 31337}]
+    {{- end }}
+    {{- include "limnos.egressPg" . | indent 4 }}
+    {{- include "limnos.egressS3" . | indent 4 }}
+    {{- with $np.workerEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- range $job := list "backup" "restore" }}
+---
+# Catalog {{ $job }} jobs: straight to PostgreSQL, and the bucket.
+{{ include "limnos.npMeta" (list $ctx $job) }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "limnos.egressDns" $ctx | nindent 4 }}
+    {{- include "limnos.egressPgServer" $ctx | indent 4 }}
+    {{- include "limnos.egressS3" $ctx | indent 4 }}
+{{- end }}
+---
+# `helm test` pods talk to the edge, the catalog and the bucket. The worker test serves its sample
+# project over git to the workers.
+{{ include "limnos.npMeta" (list . "test") }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- include "limnos.peer" (list . "worker") | nindent 8 }}
+      ports: [{port: 9418}]
+{{- if .Values.pgbouncer.enabled }}
+---
+{{ include "limnos.npMeta" (list . "pgbouncer") }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- range $c := list "quack" "gateway" "worker" "control" "test" }}
+        {{- include "limnos.peer" (list $ctx $c) | nindent 8 }}
+        {{- end }}
+      ports: [{port: 6432}]
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    {{- include "limnos.egressPgServer" . | indent 4 }}
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+---
+# Bundled PostgreSQL: the catalog's users only.
+{{ include "limnos.npMeta" (list . "postgresql") }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $c := list "quack" "gateway" "worker" "control" "backup" "restore" "pgbouncer" "test" }}
+        {{- include "limnos.peer" (list $ctx $c) | nindent 8 }}
+        {{- end }}
+        {{- include "limnos.npExtraFrom" (list . "postgresql") }}
+      ports: [{port: {{ .Values.postgresql.port }}}]
+{{- end }}
+{{- if .Values.s3.enabled }}
+---
+# Bundled RustFS: whatever reads or writes lake files and backups.
+{{ include "limnos.npMeta" (list . "s3") }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $c := list "quack" "worker" "control" "backup" "restore" "bucket-init" "test" }}
+        {{- include "limnos.peer" (list $ctx $c) | nindent 8 }}
+        {{- end }}
+        {{- include "limnos.npExtraFrom" (list . "s3") }}
+      ports: [{port: 9000}]
+---
+# The job that creates the bucket in the bundled RustFS.
+{{ include "limnos.npMeta" (list . "bucket-init") }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "limnos.egressDns" . | nindent 4 }}
+    {{- include "limnos.egressS3" . | indent 4 }}
+{{- end }}
+{{- end }}

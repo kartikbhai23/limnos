@@ -1,0 +1,135 @@
+{{- if .Values.s3.enabled }}
+{{- $name := printf "%s-s3" (include "limnos.fullname" .) -}}
+# Bundled RustFS (S3-compatible) for lake data. Meant for trials; use an external bucket in production.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "limnos.labels" (list . "s3") | nindent 4 }}
+spec:
+  selector:
+    {{- include "limnos.selectorLabels" (list . "s3") | nindent 4 }}
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "limnos.labels" (list . "s3") | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "limnos.selectorLabels" (list . "s3") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "limnos.selectorLabels" (list . "s3") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rustfs
+          image: {{ .Values.s3.image }}
+          securityContext:
+            {{- include "limnos.securityContext" . | nindent 12 }}
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              {{- include "limnos.secretEnv" (list . "s3-access-key") | nindent 14 }}
+            - name: RUSTFS_SECRET_KEY
+              {{- include "limnos.secretEnv" (list . "s3-secret-key") | nindent 14 }}
+            - name: RUSTFS_VOLUMES
+              value: /data
+            - name: RUSTFS_ADDRESS
+              value: 0.0.0.0:9000
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+          ports:
+            - name: s3
+              containerPort: 9000
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: s3
+            periodSeconds: 2
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.s3.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.s3.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.s3.persistence.size }}
+---
+# Creates the lake bucket if missing. Named per revision so an upgrade runs a fresh Job
+# instead of patching an immutable one; finished Jobs clean themselves up.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-bucket-{{ .Release.Revision }}
+  labels:
+    {{- include "limnos.labels" (list . "bucket-init") | nindent 4 }}
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        {{- include "limnos.selectorLabels" (list . "bucket-init") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: create-bucket
+          image: {{ .Values.s3.bucketJob.image }}
+          securityContext:
+            {{- include "limnos.securityContext" . | nindent 12 }}
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              {{- include "limnos.secretEnv" (list . "s3-access-key") | nindent 14 }}
+            - name: AWS_SECRET_ACCESS_KEY
+              {{- include "limnos.secretEnv" (list . "s3-secret-key") | nindent 14 }}
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: HOME
+              value: /tmp
+            - name: ENDPOINT
+              value: http://{{ $name }}:9000
+            - name: BUCKET
+              value: {{ .Values.s3.bucket | quote }}
+          command:
+            - sh
+            - -c
+            # Loops until RustFS answers, rather than crash-looping into a long back-off.
+            - >-
+              until aws --endpoint-url "$ENDPOINT" s3api head-bucket --bucket "$BUCKET"
+              || aws --endpoint-url "$ENDPOINT" s3 mb "s3://$BUCKET"; do sleep 2; done
+          resources:
+            {{- toYaml .Values.s3.bucketJob.resources | nindent 12 }}
+{{- end }}

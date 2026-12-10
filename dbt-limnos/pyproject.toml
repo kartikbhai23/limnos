@@ -1,0 +1,17 @@
+[project]
+name = "dbt-limnos"
+version = "0.1.0"
+description = "Prototype dbt adapter: dbt-duckdb's SQL sent through a Limnos gateway over Arrow Flight SQL"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = ["dbt-duckdb==1.11.1", "duckdb==2.0.1", "adbc-driver-flightsql>=1.13.0", "pyarrow"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["dbt*"]
+
+[tool.setuptools.package-data]
+"dbt.include.limnos" = ["dbt_project.yml", "macros/*.sql"]

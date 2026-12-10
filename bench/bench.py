@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PROJECT = os.environ.setdefault("COMPOSE_PROJECT_NAME", "drakehouse-bench")
+PROJECT = os.environ.setdefault("COMPOSE_PROJECT_NAME", "limnos-bench")
 ENV_FILE = ROOT / "deploy/compose" / (".env" if (ROOT / "deploy/compose/.env").exists() else ".env.example")
 COMPOSE = ["docker", "compose", "-p", PROJECT, "--project-directory", str(ROOT / "deploy/compose"),
            "-f", str(ROOT / "deploy/compose/docker-compose.yml"), "-f", str(ROOT / "bench/compose.bench.yml"),

@@ -1,4 +1,4 @@
-// Command gateway is the Flight SQL entry point for Drakehouse. It authenticates each call
+// Command gateway is the Flight SQL entry point for Limnos. It authenticates each call
 // with a personal token (or the break-glass admin token), checks every statement against the
 // caller's data grants (see access.go) and runs it on one Quack server.
 package main

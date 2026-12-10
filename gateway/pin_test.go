@@ -46,7 +46,7 @@ func TestKeyFor(t *testing.T) {
 	if _, ok := keyFor(ctx, q); ok {
 		t.Fatal("pinned without a session header")
 	}
-	ctx = metadata.NewIncomingContext(ctx, metadata.Pairs("x-drakehouse-session", "abc"))
+	ctx = metadata.NewIncomingContext(ctx, metadata.Pairs("x-limnos-session", "abc"))
 	k, ok := keyFor(ctx, q)
 	if !ok || k != (pinKey{user: 7, session: "abc", node: "model.shop.orders"}) {
 		t.Fatalf("got %+v %v", k, ok)
@@ -124,16 +124,16 @@ func TestReapIdlePin(t *testing.T) {
 	}
 }
 
-// A statement dbt-drakehouse marks as inside a transaction must not run on its own where that
+// A statement dbt-limnos marks as inside a transaction must not run on its own where that
 // transaction has no pin (another gateway, or after the pin ended): it would commit part of a model.
 func TestNoPinRefused(t *testing.T) {
 	s := &server{pool: newPool(nil, time.Millisecond)}
 	s.pins = newPins(s.pool)
 	ctx := context.WithValue(context.Background(), principalKey{}, &principal{name: "ci", user: 7})
-	ctx = metadata.NewIncomingContext(ctx, metadata.Pairs("x-drakehouse-session", "abc"))
+	ctx = metadata.NewIncomingContext(ctx, metadata.Pairs("x-limnos-session", "abc"))
 	node := `/* {"app": "dbt", "node_id": "model.shop.orders"} */` + "\n"
 	ran := func(*sql.Conn) error { t.Fatal("the statement ran"); return nil }
-	if err := s.session(ctx, "/* drakehouse: in transaction */\n"+node+"ALTER TABLE t RENAME TO u", ran); err != errNoPin {
+	if err := s.session(ctx, "/* limnos: in transaction */\n"+node+"ALTER TABLE t RENAME TO u", ran); err != errNoPin {
 		t.Fatalf("marked statement without a pin: got %v, want errNoPin", err)
 	}
 	// Unmarked statements still go to a server (none here), pinned model or not.

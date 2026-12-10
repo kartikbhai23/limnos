@@ -7,12 +7,12 @@
 #   KIND_TAG=kind deploy/k8s-tests/autoscale.sh   # or: make kind-autoscale-test
 #
 # Needs the cluster and images from `make kind-images`, and KUBECONFIG pointing at it. Installs
-# release drakehouse in a fresh namespace drakehouse-autoscale and deletes it at the end (KEEP=1
+# release limnos in a fresh namespace limnos-autoscale and deletes it at the end (KEEP=1
 # keeps it). metrics-server stays in kube-system.
 set -eu
 cd "$(dirname "$0")/../.."
 tag=${KIND_TAG:-kind}
-ns=drakehouse-autoscale
+ns=limnos-autoscale
 runs=${RUNS:-6}
 seconds=${SLOW_SECONDS:-120}
 # The chart's default maximum is 4; four dbt runs at once plus the stack overran a shared 8 GB Docker VM.
@@ -22,9 +22,9 @@ trap '[ "${KEEP:-}" = 1 ] || kubectl delete namespace "$ns" --ignore-not-found -
 
 k() { kubectl -n "$ns" "$@"; }
 stage() { echo "== $(date -u +%H:%M:%S) $*"; }
-sql() { k exec drakehouse-postgresql-0 -- psql -U ducklake -d ducklake -tAc "$1"; }
+sql() { k exec limnos-postgresql-0 -- psql -U ducklake -d ducklake -tAc "$1"; }
 workers() { k get pods -l app.kubernetes.io/component=worker --field-selector=status.phase=Running -o name | wc -l | tr -d ' '; }
-hpa() { k get hpa drakehouse-worker -o jsonpath="$1"; }
+hpa() { k get hpa limnos-worker -o jsonpath="$1"; }
 
 stage "install metrics-server $metrics_server"
 kubectl apply -f "https://github.com/kubernetes-sigs/metrics-server/releases/download/$metrics_server/components.yaml" > /dev/null
@@ -37,7 +37,7 @@ until kubectl top nodes > /dev/null 2>&1; do sleep 5; done
 stage "install the chart with images :$tag and a worker autoscaler of 1 to $max_workers in namespace $ns"
 kubectl delete namespace "$ns" --ignore-not-found --wait > /dev/null
 kubectl create namespace "$ns" > /dev/null
-helm install drakehouse deploy/helm/drakehouse -n "$ns" -f deploy/helm/drakehouse/values-trial.yaml -f deploy/k8s-tests/local-images.yaml \
+helm install limnos deploy/helm/limnos -n "$ns" -f deploy/helm/limnos/values-trial.yaml -f deploy/k8s-tests/local-images.yaml \
   --wait=watcher --wait-for-jobs --timeout 10m \
   --set quack.image.tag="$tag",gateway.image.tag="$tag",worker.image.tag="$tag",control.image.tag="$tag" \
   --set worker.autoscaling.maxReplicas="$max_workers" --set worker.directAttach=true > /dev/null
@@ -56,19 +56,19 @@ kind: Pod
 metadata:
   name: autoscale-driver
   # Poses as a test pod, so the workers may fetch its git repo and it may reach PostgreSQL.
-  labels: {app.kubernetes.io/name: drakehouse, app.kubernetes.io/instance: drakehouse, app.kubernetes.io/component: test}
+  labels: {app.kubernetes.io/name: limnos, app.kubernetes.io/instance: limnos, app.kubernetes.io/component: test}
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false
   securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
   containers:
     - name: driver
-      image: drakehouse/worker-smoke:$tag
+      image: limnos/worker-smoke:$tag
       command: [python, /driver/upgrade-driver.py]
       securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
       env:
-        - {name: PG_PASSWORD, valueFrom: {secretKeyRef: {name: drakehouse-secrets, key: pg-password}}}
-        - {name: PG_DSN, value: "dbname=ducklake host=drakehouse-postgresql port=5432 user=ducklake password=\$(PG_PASSWORD)"}
+        - {name: PG_PASSWORD, valueFrom: {secretKeyRef: {name: limnos-secrets, key: pg-password}}}
+        - {name: PG_DSN, value: "dbname=ducklake host=limnos-postgresql port=5432 user=ducklake password=\$(PG_PASSWORD)"}
         - {name: RUNS, value: "$runs"}
         - {name: SLOW_SECONDS, value: "$seconds"}
         - {name: CPU, value: "1"}
@@ -102,7 +102,7 @@ while :; do
 done
 k logs autoscale-driver
 stage "autoscaler events"
-k get events --field-selector involvedObject.name=drakehouse-worker,reason=SuccessfulRescale -o custom-columns=AT:.lastTimestamp,MESSAGE:.message --no-headers || true
+k get events --field-selector involvedObject.name=limnos-worker,reason=SuccessfulRescale -o custom-columns=AT:.lastTimestamp,MESSAGE:.message --no-headers || true
 
 fails=0
 check() {

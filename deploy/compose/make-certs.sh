@@ -5,7 +5,7 @@
 set -eu
 cd /tls
 if [ ! -f ca.pem ]; then
-  openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 365 -subj "/CN=drakehouse-dev-ca"
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 365 -subj "/CN=limnos-dev-ca"
   chmod 600 ca.key
   chmod 644 ca.pem
 fi

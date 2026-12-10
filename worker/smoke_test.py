@@ -292,7 +292,7 @@ claimed = wait([term], until=("running", "success", "failed"), timeout=60)[term]
 # Its run's heartbeat loses its connection (as when PostgreSQL restarts): it reconnects and goes on.
 time.sleep(2)
 cut = conn.execute("SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)), now() FROM pg_stat_activity "
-                   "WHERE application_name = %s", [f"drakehouse-heartbeat {me}"]).fetchone()
+                   "WHERE application_name = %s", [f"limnos-heartbeat {me}"]).fetchone()
 deadline = time.time() + 20
 while (beat := conn.execute("SELECT heartbeat_at FROM control.runs WHERE id = %s", [term]).fetchone()[0]) <= cut[1] \
         and time.time() < deadline:

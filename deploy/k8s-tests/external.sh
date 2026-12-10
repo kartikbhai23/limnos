@@ -1,7 +1,7 @@
 #!/bin/sh
 # External PostgreSQL and bucket test on kind: runs PostgreSQL and RustFS outside the chart, as plain
-# manifests in namespace drakehouse-external-deps, then installs the chart against them with the
-# production defaults (no values-trial.yaml) in namespace drakehouse-external, with
+# manifests in namespace limnos-external-deps, then installs the chart against them with the
+# production defaults (no values-trial.yaml) in namespace limnos-external, with
 # networkPolicy.postgresql.to and networkPolicy.s3.to narrowed to those two pods. Runs kind-smoke's
 # suites (smoke.sh); its network policy probes also check that a decoy pod in the same namespace,
 # listening on both ports, can't be reached.
@@ -16,8 +16,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 tag=${KIND_TAG:-kind}
-ns=drakehouse-external
-deps=drakehouse-external-deps
+ns=limnos-external
+deps=limnos-external-deps
 work=$(mktemp -d)
 trap '[ "${KEEP:-}" = 1 ] || kubectl delete namespace "$ns" "$deps" --ignore-not-found --wait=false > /dev/null; rm -rf "$work"' EXIT
 
@@ -123,7 +123,7 @@ spec:
             - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: external, key: s3-access-key}}}
             - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: external, key: s3-secret-key}}}
             - {name: AWS_DEFAULT_REGION, value: us-east-1}
-          command: [sh, -c, 'until aws --endpoint-url http://external-s3:9000 s3 mb s3://drakehouse-lake; do sleep 2; done']
+          command: [sh, -c, 'until aws --endpoint-url http://external-s3:9000 s3 mb s3://limnos-lake; do sleep 2; done']
 ---
 # Listens on PostgreSQL's and the bucket's ports, but isn't one of the peers the chart may reach.
 apiVersion: v1
@@ -134,7 +134,7 @@ metadata:
 spec:
   containers:
     - name: listen
-      image: drakehouse/worker:$tag
+      image: limnos/worker:$tag
       command:
         - python
         - -c
@@ -180,7 +180,7 @@ networkPolicy:
         podSelector: {matchLabels: {app: external-s3}}
 EOF
 kubectl create namespace "$ns" > /dev/null
-helm install drakehouse deploy/helm/drakehouse -n "$ns" -f "$work/values.yaml" -f deploy/k8s-tests/local-images.yaml \
+helm install limnos deploy/helm/limnos -n "$ns" -f "$work/values.yaml" -f deploy/k8s-tests/local-images.yaml \
   --wait=watcher --wait-for-jobs --timeout 10m \
   --set quack.image.tag="$tag",gateway.image.tag="$tag",worker.image.tag="$tag",control.image.tag="$tag" \
   --set tests.gateway.image.tag="$tag",tests.worker.image.tag="$tag",tests.control.image.tag="$tag" \
@@ -188,7 +188,7 @@ helm install drakehouse deploy/helm/drakehouse -n "$ns" -f "$work/values.yaml" -
 stage "the release runs no PostgreSQL or bucket of its own: $(kubectl -n "$ns" get pods -o name | grep -c -e postgresql -e 's3' || true) such pods"
 
 stage "kind-smoke's suites against the external PostgreSQL and bucket"
-NAMESPACE=$ns PROBE_IMAGE=drakehouse/gateway:$tag PG_ADDR="external-pg.$deps.svc 5432" S3_ADDR="external-s3.$deps.svc 9000" \
+NAMESPACE=$ns PROBE_IMAGE=limnos/gateway:$tag PG_ADDR="external-pg.$deps.svc 5432" S3_ADDR="external-s3.$deps.svc 9000" \
   DECOY=decoy.$deps.svc deploy/k8s-tests/smoke.sh
 echo "logins the release uses on the external PostgreSQL: $(kubectl -n "$deps" exec deploy/external-pg -- psql -U postgres -d ducklake -tAc \
   "SELECT string_agg(DISTINCT usename, ', ') FROM pg_stat_activity WHERE datname = 'ducklake' AND pid <> pg_backend_pid()")"

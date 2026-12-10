@@ -1,13 +1,13 @@
 #!/bin/sh
-# Timed install test: from nothing, install Drakehouse, then a Python ADBC client writes and reads
+# Timed install test: from nothing, install Limnos, then a Python ADBC client writes and reads
 # the lake through the edge over TLS. Prints the time taken against the ten-minute goal.
 #
-#   deploy/exit-test/run.sh compose   # fresh Compose project $COMPOSE_PROJECT_NAME (default drakehouse-exit)
-#   deploy/exit-test/run.sh kind      # fresh kind cluster $KIND_CLUSTER (default drakehouse-exit)
+#   deploy/exit-test/run.sh compose   # fresh Compose project $COMPOSE_PROJECT_NAME (default limnos-exit)
+#   deploy/exit-test/run.sh kind      # fresh kind cluster $KIND_CLUSTER (default limnos-exit)
 #
 # It deletes that project's volumes or that cluster first, builds the images without the build
 # cache as on a new machine, and leaves the stack running. Needs Docker and python3; kind also
-# needs kind, helm and kubectl. PREBUILT=1 skips the kind build and loads drakehouse/<name>:exit
+# needs kind, helm and kubectl. PREBUILT=1 skips the kind build and loads limnos/<name>:exit
 # images built beforehand, as a stand-in for pulling published images.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -23,7 +23,7 @@ stage() { echo "== $(( $(date +%s) - start ))s: $*"; }
 case $target in
 compose)
   [ -f deploy/compose/.env ] || deploy/compose/init-env.sh
-  export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-drakehouse-exit}
+  export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-limnos-exit}
   compose down -v --remove-orphans
   start=$(date +%s)
   stage build images
@@ -36,19 +36,19 @@ compose)
   uri=grpc+tls://localhost:${port:-8443}
   ;;
 kind)
-  cluster=${KIND_CLUSTER:-drakehouse-exit}
+  cluster=${KIND_CLUSTER:-limnos-exit}
   export KUBECONFIG="$HOME/.kube/kind-$cluster"
   kind delete cluster --name "$cluster"
   start=$(date +%s)
   kind create cluster --name "$cluster" ${KIND_NODE:+--image "$KIND_NODE"} --wait 120s
   if [ "${PREBUILT:-}" = 1 ]; then
-    stage "use the drakehouse/*:exit images already built, as a stand-in for pulling published ones"
+    stage "use the limnos/*:exit images already built, as a stand-in for pulling published ones"
   else
     stage build images
     # In parallel, as docker compose builds them.
     pids=""
     for image in quack gateway worker control; do
-      docker build -q --no-cache --pull -t "drakehouse/$image:exit" "$image" > "$work/build-$image.log" 2>&1 &
+      docker build -q --no-cache --pull -t "limnos/$image:exit" "$image" > "$work/build-$image.log" 2>&1 &
       pids="$pids $!"
     done
     for pid in $pids; do
@@ -56,12 +56,12 @@ kind)
     done
   fi
   stage load images and install the chart
-  kind load docker-image drakehouse/quack:exit drakehouse/gateway:exit drakehouse/worker:exit drakehouse/control:exit --name "$cluster"
-  helm install drakehouse deploy/helm/drakehouse -f deploy/helm/drakehouse/values-trial.yaml -f deploy/k8s-tests/local-images.yaml --wait=watcher --wait-for-jobs --timeout 10m \
+  kind load docker-image limnos/quack:exit limnos/gateway:exit limnos/worker:exit limnos/control:exit --name "$cluster"
+  helm install limnos deploy/helm/limnos -f deploy/helm/limnos/values-trial.yaml -f deploy/k8s-tests/local-images.yaml --wait=watcher --wait-for-jobs --timeout 10m \
     --set quack.image.tag=exit,gateway.image.tag=exit,worker.image.tag=exit,control.image.tag=exit
-  kubectl get secret drakehouse-edge-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.pem"
-  GATEWAY_TOKEN=$(kubectl get secret drakehouse-secrets -o jsonpath='{.data.gateway-admin-token}' | base64 -d)
-  kubectl port-forward svc/drakehouse-edge 18443:443 > /dev/null &
+  kubectl get secret limnos-edge-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$work/ca.pem"
+  GATEWAY_TOKEN=$(kubectl get secret limnos-secrets -o jsonpath='{.data.gateway-admin-token}' | base64 -d)
+  kubectl port-forward svc/limnos-edge 18443:443 > /dev/null &
   pf=$!
   uri=grpc+tls://localhost:18443
   ;;

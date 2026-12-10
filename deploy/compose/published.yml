@@ -1,23 +1,23 @@
 # Runs the stack on the published images from GHCR instead of building them: `make up IMAGES=published`,
-# or `docker compose -f docker-compose.yml -f published.yml up -d --no-build`. DRAKEHOUSE_VERSION picks
-# the release (default: the Helm chart's appVersion), or a commit SHA on main.
+# or `docker compose -f docker-compose.yml -f published.yml up -d --no-build`. LIMNOS_VERSION picks
+# the release (default: the Helm chart's appVersion), or a commit SHA on master.
 # The smoke test images are still built locally.
 services:
   certs:
-    image: ghcr.io/naaico-tech/drakehouse-quack:${DRAKEHOUSE_VERSION:-0.1.0}
+    image: ghcr.io/naaico-tech/limnos-quack:${LIMNOS_VERSION:-0.1.0}
     pull_policy: missing
   quack:
-    image: ghcr.io/naaico-tech/drakehouse-quack:${DRAKEHOUSE_VERSION:-0.1.0}
+    image: ghcr.io/naaico-tech/limnos-quack:${LIMNOS_VERSION:-0.1.0}
     pull_policy: missing
   quack-1:
-    image: ghcr.io/naaico-tech/drakehouse-quack:${DRAKEHOUSE_VERSION:-0.1.0}
+    image: ghcr.io/naaico-tech/limnos-quack:${LIMNOS_VERSION:-0.1.0}
     pull_policy: missing
   gateway:
-    image: ghcr.io/naaico-tech/drakehouse-gateway:${DRAKEHOUSE_VERSION:-0.1.0}
+    image: ghcr.io/naaico-tech/limnos-gateway:${LIMNOS_VERSION:-0.1.0}
     pull_policy: missing
   worker:
-    image: ghcr.io/naaico-tech/drakehouse-worker:${DRAKEHOUSE_VERSION:-0.1.0}
+    image: ghcr.io/naaico-tech/limnos-worker:${LIMNOS_VERSION:-0.1.0}
     pull_policy: missing
   control:
-    image: ghcr.io/naaico-tech/drakehouse-control:${DRAKEHOUSE_VERSION:-0.1.0}
+    image: ghcr.io/naaico-tech/limnos-control:${LIMNOS_VERSION:-0.1.0}
     pull_policy: missing

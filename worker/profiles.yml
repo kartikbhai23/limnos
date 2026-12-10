@@ -1,14 +1,14 @@
-# The one dbt profile every run uses (`dbt build --profile drakehouse`). Values come
+# The one dbt profile every run uses (`dbt build --profile limnos`). Values come
 # from the worker's environment; DBT_TARGET_SCHEMA is set per run from control.projects.
 # dbt renders only the target it runs: `gateway` by default, `lake` on a DIRECT_ATTACH worker.
-drakehouse:
+limnos:
   target: gateway
   outputs:
     # Through the gateway as the project's service account: dbt holds only this run's token.
     gateway:
-      type: drakehouse
+      type: limnos
       uri: "{{ env_var('GATEWAY_URI') }}"
-      token: "{{ env_var('DBT_ENV_SECRET_DRAKEHOUSE_TOKEN') }}"
+      token: "{{ env_var('DBT_ENV_SECRET_LIMNOS_TOKEN') }}"
       database: lake
       schema: "{{ env_var('DBT_TARGET_SCHEMA') }}"
       threads: 4

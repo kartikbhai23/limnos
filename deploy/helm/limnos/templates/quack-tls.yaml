@@ -1,0 +1,25 @@
+{{- if not .Values.quack.tls.existingSecret }}
+{{- $name := include "limnos.quackTlsSecret" . -}}
+{{- $svc := include "limnos.quackService" . -}}
+{{- /* Kept from the live Secret (helm lookup) or generated: a private CA and a certificate for every Quack pod. */ -}}
+{{- $data := (lookup "v1" "Secret" .Release.Namespace $name).data | default dict -}}
+{{- if not (index $data "tls.crt") }}
+{{- $ns := .Release.Namespace -}}
+{{- /* shortcut: 10-year certificates, never renewed; delete the Secret and upgrade to rotate, or use cert-manager via existingSecret. */ -}}
+{{- $ca := genCA (printf "%s-ca" $svc) 3650 -}}
+{{- $cert := genSignedCert $svc nil (list $svc (printf "*.%s.%s.svc" $svc $ns) (printf "*.%s.%s.svc.cluster.local" $svc $ns)) 3650 $ca -}}
+{{- $data = dict "ca.crt" ($ca.Cert | b64enc) "tls.crt" ($cert.Cert | b64enc) "tls.key" ($cert.Key | b64enc) -}}
+{{- end }}
+# TLS between the gateway and the Quack servers. The CA's private key is not kept.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "limnos.labels" (list . "quack") | nindent 4 }}
+type: kubernetes.io/tls
+data:
+  ca.crt: {{ index $data "ca.crt" | quote }}
+  tls.crt: {{ index $data "tls.crt" | quote }}
+  tls.key: {{ index $data "tls.key" | quote }}
+{{- end }}

@@ -1,5 +1,5 @@
 # Benchmark override for the Compose stack. bench.py layers it on the main file:
-#   docker compose -p drakehouse-bench --project-directory deploy/compose \
+#   docker compose -p limnos-bench --project-directory deploy/compose \
 #     -f deploy/compose/docker-compose.yml -f bench/compose.bench.yml up -d --scale quack=2
 # Relative paths resolve against deploy/compose, the project directory.
 services:
